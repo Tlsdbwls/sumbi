@@ -83,6 +83,12 @@
 .ds-hud .t-18,.ds-hud .center-label,.ds-hud .depth-sub{font-size:32px}
 .ds-alert{box-shadow:inset 0 0 0 2px var(--a),inset 0 0 60px 0 color-mix(in srgb,var(--a) 50%,transparent)}
 }
+/* 12/01 성능: 매 프레임 filter 값을 바꾸면 화면 전체를 다시 그림 → 필터는 고정하고, 덮개 레이어의 opacity만 바꿈(합성만 일어남) */
+.ds-ocean{will-change:transform}
+.ds-ocean video{filter:brightness(1.28)}
+.ds-dim,.ds-depthtint{position:absolute;inset:0;background:#010b14;opacity:0;pointer-events:none;will-change:opacity}
+.ds-cockpit-shade{filter:brightness(0);opacity:0;pointer-events:none;will-change:transform,opacity}
+.ds-alert{will-change:opacity}
 @media(prefers-reduced-motion:reduce){.ds-hud .sonar{transition:fill .3s}
 .h-chevrons path{animation:none;opacity:1}}
 @media print{.ds-fit{position:relative;left:0;width:100%;transform:none}.ds-alert{display:none}}

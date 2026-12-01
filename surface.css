@@ -20,4 +20,15 @@
 .lk-body{font-size:3.7cqw;color:#c0d1da;margin-top:.6cqw}
 .lk-tap{position:absolute;left:50%;top:50%;width:40cqw;height:40cqw;margin:-20cqw 0 0 -20cqw;border-radius:50%;background:#ffffff40;opacity:0;transform:scale(.2);pointer-events:none}
 .lk-hint{position:absolute;left:0;right:0;bottom:6cqh;font-size:3.6cqw;color:#c0d1dacc;letter-spacing:.06em}
-@media print{.ps-sky,.ps-lock{display:none}}
+/* 12/01 성능: 움직이는 배경 위의 backdrop-filter 블러와 매 프레임 바뀌는 filter를 없앰.
+   흐린 배경은 한 번 찍어 둔 사본(.ps-skyb)에 고정 블러를 걸고 opacity로만 섞음. */
+.ps-sky{will-change:opacity}
+.ps-skyb{position:absolute;inset:0;width:100%;height:100%;opacity:0;filter:blur(7px) brightness(.62);will-change:opacity;pointer-events:none}
+.ps-bg{will-change:transform}
+.ps-bg img{filter:brightness(1.4)}
+.ps-bg::after{content:"";position:absolute;inset:0;background:#000;opacity:var(--dim,0);will-change:opacity}
+.ps-flash{will-change:opacity}
+.phone-seq .ds-cap{-webkit-backdrop-filter:none;backdrop-filter:none;background:#04141ef0}
+.phone-seq .ds-rail{-webkit-backdrop-filter:none;backdrop-filter:none;background:#04141ed9}
+.lk-notif{-webkit-backdrop-filter:none;backdrop-filter:none;background:#0e2c3aeb}
+@media print{.ps-sky,.ps-skyb,.ps-lock{display:none}}

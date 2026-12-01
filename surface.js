@@ -5,15 +5,18 @@
   const $=q=>sec.querySelector(q),$$=q=>[...sec.querySelectorAll(q)];
   const track=$('.ps-track'),stage=$('.ps-stage'),bg=$('.ps-bg'),flash=$('.ps-flash'),phone=$('.ps-phone'),screen=$('.ps-screen');
   const lock=$('.ps-lock'),notif=$('.lk-notif'),tap=$('.lk-tap'),hint=$('.lk-hint'),cv=$('.ps-sky'),ctx=cv.getContext('2d');
+  const cvb=$('.ps-skyb'),ctxb=cvb&&cvb.getContext('2d');let snapped=false;   // 흐린 배경용 정지 사본
+  const st=(e,k,v)=>{const c='__s'+k;if(e[c]!==v){e[c]=v;e.style[k]=v}};
   const apps=$$('.ps-app'),caps=$$('.ds-cap'),rail=$$('.ds-rail li');
   const states=caps.map(c=>c.dataset.state),N=states.length;
   const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const clamp=(v,a=0,b=1)=>Math.min(b,Math.max(a,v)),ease=t=>t*t*(3-2*t);
-  const sub=new Image();sub.decoding='async';sub.src='assets/submersible.png';
+  const sub=new Image();sub.decoding='async';sub.src='assets/submersible.png';sub.decode?.().catch(()=>{});   // 처음 그릴 때 디코딩으로 멈추지 않게 미리 풀어 둠
 
   /* ── 수면 위 장면: 해 질 무렵 하늘, 원근이 있는 물결, 떠 있는 잠수정 ── */
   let W=0,H=0;
-  const size=()=>{const d=Math.min(1.5,devicePixelRatio||1);W=cv.clientWidth;H=cv.clientHeight;cv.width=Math.round(W*d);cv.height=Math.round(H*d);ctx.setTransform(d,0,0,d,0,0)};
+  const size=()=>{const d=Math.min(1.5,devicePixelRatio||1);W=cv.clientWidth;H=cv.clientHeight;cv.width=Math.round(W*d);cv.height=Math.round(H*d);ctx.setTransform(d,0,0,d,0,0);
+    if(cvb){cvb.width=Math.round(W*.5);cvb.height=Math.round(H*.5)}snapped=false};   // 어차피 흐리게 보이므로 절반 해상도
   const hash=n=>{const x=Math.sin(n*127.1)*43758.5453;return x-Math.floor(x)};
   const drawSky=(s,now)=>{
     if(!W)size();
@@ -75,16 +78,23 @@
     const narrow=innerWidth<=760;
     // 0) 물속에서 빛을 향해 상승 → 수면에서 번쩍
     const rise=clamp(s/.85);
-    bg.style.transform=`translate3d(0,${(rise*4).toFixed(2)}%,0) scale(${(1.14-.1*rise).toFixed(4)})`;
-    bg.style.filter=`brightness(${(.75+.65*rise).toFixed(3)})`;
-    bg.style.opacity=(1-clamp((s-.86)/.1)).toFixed(3);
-    flash.style.opacity=(Math.max(0,1-Math.abs(s-.88)/.2)*.95).toFixed(3);
+    const bgOn=1-clamp((s-.86)/.1);
+    st(bg,'opacity',bgOn.toFixed(3));
+    if(bgOn>0){
+      st(bg,'transform',`translate3d(0,${(rise*4).toFixed(2)}%,0) scale(${(1.14-.1*rise).toFixed(4)})`);
+      const d=(1-(.75+.65*rise)/1.4).toFixed(3);if(bg.__dim!==d){bg.__dim=d;bg.style.setProperty('--dim',d)}   // 고정 brightness(1.4) 위에 검은 덮개로 .75~1.4 밝기
+    }
+    st(flash,'opacity',(Math.max(0,1-Math.abs(s-.88)/.2)*.95).toFixed(3));
     // 1) 수면 위: 잠수정이 떠 있고, 휴대폰을 볼 때는 배경이 흐려짐(초점이 손으로 옮겨옴)
+    //    흐림은 매 프레임 blur 값을 바꾸지 않고, 한 번 찍어 둔 흐린 사본을 opacity로 겹침
     const above=clamp((s-.84)/.1),dof=ease(clamp((s-1.85)/.55));
-    cv.style.opacity=above.toFixed(3);
-    cv.style.filter=dof>0?`blur(${(dof*7).toFixed(1)}px) brightness(${(1-.38*dof).toFixed(3)})`:'none';
-    if(above>0&&(dof<1||!render.drawn)){drawSky(s,now);render.drawn=dof>=1}   // 완전히 흐려진 뒤에는 한 번만 그려 둠
-    else if(dof<1)render.drawn=false;
+    st(cv,'opacity',(above*(dof>=1?0:1)).toFixed(3));
+    if(above>0&&dof<1)drawSky(s,now);
+    if(cvb){
+      if(dof>0&&!snapped){if(dof>=1)drawSky(s,now);ctxb.drawImage(cv,0,0,cvb.width,cvb.height);snapped=true}
+      else if(dof<=0)snapped=false;
+      st(cvb,'opacity',(above*dof).toFixed(3));
+    }
     // 2) 손에 든 휴대폰이 아래에서 올라옴 → 알림 → 눌러서 앱 열기
     const up=ease(clamp((s-1.9)/.6)),zoom=ease(clamp((s-2.55)/.45));
     const T=reduce?0:now*.001,shake=up*(1-.6*zoom);

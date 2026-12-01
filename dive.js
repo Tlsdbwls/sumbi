@@ -4,7 +4,7 @@
   const sec=document.querySelector('.dive-seq');if(!sec)return;
   const $=q=>sec.querySelector(q),$$=q=>[...sec.querySelectorAll(q)];
   const track=$('.ds-track'),stage=$('.ds-stage'),ocean=$('.ds-ocean'),video=$('.ds-ocean video'),tint=$('.ds-depthtint');
-  const cockpit=$('.ds-cockpit'),hud=$('.ds-hud'),alertEl=$('.ds-alert');
+  const cockpit=$('.ds-cockpit'),shade=$('.ds-cockpit-shade'),dim=$('.ds-dim'),hud=$('.ds-hud'),alertEl=$('.ds-alert');
   const caps=$$('.ds-cap'),rail=$$('.ds-rail li'),hint=$('.ds-hint'),hold=$('.ds-hold');
   const states=caps.map(c=>c.dataset.state),N=states.length;
   const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -38,6 +38,9 @@
   const setN=(k,v)=>n[k]?.forEach(e=>{if(e.textContent!==v)e.textContent=v});
   const set=(e,v)=>{if(e.textContent!==v)e.textContent=v};
   const op=(e,v)=>{v=v.toFixed(3);if(e.__o!==v){e.__o=v;e.style.opacity=v;e.style.visibility=v==='0.000'?'hidden':'visible'}};
+  // 값이 같으면 다시 쓰지 않음: SVG 속성·스타일을 건드리면 그 영역을 다시 그리므로
+  const at=(e,k,v)=>{const c='__a'+k;if(e[c]!==v){e[c]=v;e.setAttribute(k,v)}};
+  const st=(e,k,v)=>{const c='__s'+k;if(e[c]!==v){e[c]=v;e.style[k]=v}};
   const E={};['h-scrims','h-halo','halo-line','halo-glow','halo-dot','halo-ping','h-status','h-pill-caution','h-pill-warning','h-depth','depth-run','depth-target','depth-mark','depth-block','depth-arrow','depth-sub','depth-sub2','h-center','warn-card','center-label','center-num','center-warn','center-sub','warn-copy','h-chevrons','h-inst','heading-note','pitch-note','sonar-card','sonar','sonar-label','sonar-note','h-tag','h-mini','mini-descent-bar','mini-ascent-bar','hold-bar'].forEach(c=>E[c]=hud.querySelector('.'+c));
   const minis=$$('[data-mini]'),statusText=E['h-status'].querySelector('text');
   const reefPts=[[950,642],[964,590],[974,480],[984,350],[990,285],[1000,235],[1013,196],[1030,162],[1058,152],[1086,155],[1108,196],[1146,216],[1175,198],[1191,232],[1210,282],[1242,293],[1276,312],[1300,306],[1318,350],[1336,388]];
@@ -68,9 +71,9 @@
     /* Halo: 남은 시간 → 상승하면 다시 차오름 */
     const frac=s<4.88?time/150*boot(0,.4):lerp(.12,(128-depth)/128,smooth(clamp((s-4.88)/.34)));
     const h=halo(clamp(frac,.004,1));
-    E['halo-line'].setAttribute('d',h.d);E['halo-glow'].setAttribute('d',h.d);
-    E['halo-dot'].setAttribute('transform',`translate(${h.x.toFixed(2)} ${h.y.toFixed(2)})`);
-    E['halo-ping'].style.opacity=(warn*(.35+.35*Math.sin(now*.005))).toFixed(3);
+    at(E['halo-line'],'d',h.d);at(E['halo-glow'],'d',h.d);
+    at(E['halo-dot'],'transform',`translate(${h.x.toFixed(1)} ${h.y.toFixed(1)})`);
+    op(E['halo-ping'],warn>0?warn*(.35+.35*Math.sin(now*.005)):0);
     op(E['h-halo'],boot(0,.12));op(E['h-scrims'],boot(.1)*(1-.4*warn));
 
     /* 상단 상태 줄 · 알림 */
@@ -82,11 +85,11 @@
     /* 심도 */
     const my=dy(depth),blockY=(my-517.7)*.6;
     setN('depth',String(Math.round(depth)));
-    E['depth-mark'].setAttribute('cy',my.toFixed(2));
-    E['depth-run'].setAttribute('d',asc>.01?`M262 ${my.toFixed(2)}V${dy(128).toFixed(2)}`:`M262 391V${my.toFixed(2)}`);
+    at(E['depth-mark'],'cy',my.toFixed(1));
+    at(E['depth-run'],'d',asc>.01?`M262 ${my.toFixed(1)}V${dy(128).toFixed(1)}`:`M262 391V${my.toFixed(1)}`);
     op(E['depth-run'],Math.max(1-clamp((s-1.75)/.2),asc)*.9);
     op(E['depth-target'],boot(.3)*(1-clamp((s-1.8)/.15)));
-    E['depth-block'].setAttribute('transform',`translate(0 ${blockY.toFixed(2)})`);
+    at(E['depth-block'],'transform',`translate(0 ${blockY.toFixed(1)})`);
     set(E['depth-arrow'],k===1?'↓':k===5?'↑':'');
     set(E['depth-sub'],k===1?`목표 150 m까지 ${Math.max(0,150-Math.round(depth))} m`:k===2?'목표 심도 도착 · 심도 유지 ON':k===3?'수동 조종 · 심도 유지 OFF':k===4?'수면까지 약 6분':`상승 0.35 m/s · ${128-Math.round(depth)} m 올라옴`);
     set(E['depth-sub2'],k===1?'하강 0.6 m/s · 도착 시 심도 유지':'');
@@ -101,8 +104,8 @@
     op(E['center-label'],s>4.7?dip(s,[4.9]):1);
     op(E['center-num'],1-numHide);op(E['center-warn'],warn);
     op(E['center-sub'],1-numHide);op(E['warn-card'],warn);op(E['warn-copy'],warn);
-    E['center-label'].setAttribute('y',(482-18*warn).toFixed(1));
-    E['warn-copy'].setAttribute('transform',`translate(0 ${((1-warn)*14).toFixed(1)})`);
+    at(E['center-label'],'y',(482-18*warn).toFixed(1));
+    at(E['warn-copy'],'transform',`translate(0 ${((1-warn)*14).toFixed(1)})`);
     op(E['h-chevrons'],warn);op(E['h-center'],boot(.1));
 
     /* 보조 계기 */
@@ -112,18 +115,18 @@
     setN('sonar',sonar+' m');
     set(E['heading-note'],TXT.heading[k-1]);set(E['pitch-note'],TXT.pitch[k-1]);set(E['sonar-label'],TXT.sonarLabel[k-1]);set(E['sonar-note'],TXT.sonarNote[k-1]);
     op(E['heading-note'],T);op(E['pitch-note'],T);op(E['sonar'],k===2&&s>2.6||k===3&&s<3.2?1:T);
-    op(E['sonar-card'],caut);E['sonar'].style.fill=caut>.5?'var(--amber)':'';
+    op(E['sonar-card'],caut);st(E['sonar'],'fill',caut>.5?'var(--amber)':'');
     op(E['h-inst'],boot(.35)*(1-.55*warn));
 
     /* 조종기 화면 */
     const win={descent:[.8,1,1.74,1.84],explore:[1.84,1.94,2.8,2.88],caution:[2.88,2.98,3.8,3.87],warning:[3.87,3.97,4.84,4.9],ascent:[4.9,5.02,9,10]};
     minis.forEach(g=>op(g,smooth(band(s,...win[g.dataset.mini]))));
-    E['mini-descent-bar'].setAttribute('width',(154*clamp(depth/150)).toFixed(1));
+    at(E['mini-descent-bar'],'width',(154*clamp(depth/150)).toFixed(1));
     set(minis[0].lastElementChild,`목표까지 ${Math.max(0,150-Math.round(depth))} m`);
-    E['mini-ascent-bar'].setAttribute('width',(154*clamp((128-depth)/128)).toFixed(1));
+    at(E['mini-ascent-bar'],'width',(154*clamp((128-depth)/128)).toFixed(1));
     set(minis[4].lastElementChild,`수면까지 약 ${Math.ceil(sf/60)}분`);setN('miniDepth',String(Math.round(depth)));
-    const ht=clamp((s-4.2)/.45);E['hold-bar'].setAttribute('width',(150*ht).toFixed(1));
-    if(hold){hold.style.setProperty('--hold',ht.toFixed(3));set(hold.querySelector('b'),ht>=1?'상승 시작':(ht*2).toFixed(1)+'초')}
+    const ht=clamp((s-4.2)/.45);at(E['hold-bar'],'width',(150*ht).toFixed(1));
+    if(hold&&hold.__h!==ht.toFixed(3)){hold.__h=ht.toFixed(3);hold.style.setProperty('--hold',hold.__h);set(hold.querySelector('b'),ht>=1?'상승 시작':(ht*2).toFixed(1)+'초')}
 
     /* 바다 · 조종석 · HUD를 한 움직임으로: 바다가 움직이면 조종석과 HUD가 조금 늦게 따라 쏠림 */
     const w=kf(K.world,s),q=now*.001,sw=reduce?0:1;
@@ -131,22 +134,25 @@
     render.lx=lerp(render.lx??ox,ox,.06);render.ly=lerp(render.ly??oy,oy,.06);
     const cx=sw*clamp((ox-render.lx)*-.22,-7,7),cy=sw*clamp((oy-render.ly)*-.22,-7,7);
     ocean.style.transform=`translate(${(ox/16).toFixed(3)}%,${(oy/9).toFixed(3)}%) rotate(${rot.toFixed(3)}deg) scale(${w[0].toFixed(4)})`;
-    ocean.style.filter=`brightness(${w[4].toFixed(3)}) saturate(${w[5].toFixed(3)})`;
-    cockpit.style.transform=`translate(${(cx/16).toFixed(3)}%,${(cy/9).toFixed(3)}%)`;
-    cockpit.style.filter=`brightness(${lerp(.8,1,clamp((w[4]-.58)/.5)).toFixed(3)})`;
+    // 밝기: 영상에는 고정 brightness(1.28)를 걸어 두고, 위의 어두운 덮개 opacity로 w[4] 만큼 낮춤 (채도 변화는 생략)
+    op(dim,1-clamp(w[4]/1.28));
+    const ct=`translate(${(cx/16).toFixed(3)}%,${(cy/9).toFixed(3)}%)`;
+    st(cockpit,'transform',ct);st(shade,'transform',ct);
+    op(shade,1-lerp(.8,1,clamp((w[4]-.58)/.5)));                     // 조종석 밝기 .8~1 → 검은 사본의 opacity
     hud.style.transform=`translate(${(cx*1.5/16).toFixed(3)}%,${(cy*1.5/9).toFixed(3)}%)`;
-    tint.style.opacity=(.16*band(s,1.5,2.1,4.9,5.2)).toFixed(3);
+    op(tint,.16*band(s,1.5,2.1,4.9,5.2));
 
-    /* 암초 윤곽은 바다에 붙어 있고, 거리 표는 그 지점을 따라다님 */
+    /* 암초 윤곽은 바다에 붙어 있고, 거리 표는 그 지점을 따라다님 (보일 때만 계산) */
     const draw=smooth(clamp((s-2.74)/.36)),rf=smooth(band(s,2.74,2.8,3.66,3.9));
-    reefPaths.forEach(p=>p.style.strokeDashoffset=(1-draw).toFixed(4));op(reef,rf);
-    const a=rot*Math.PI/180,px=(984-800)*w[0],py=(350-380)*w[0];
-    E['h-tag'].setAttribute('transform',`translate(${(800+ox-cx*1.5+px*Math.cos(a)-py*Math.sin(a)).toFixed(2)} ${(380+oy-cy*1.5+px*Math.sin(a)+py*Math.cos(a)).toFixed(2)})`);
-    op(E['h-tag'],caut*clamp((draw-.2)/.4));
+    if(rf>0)reefPaths.forEach(p=>st(p,'strokeDashoffset',(1-draw).toFixed(3)));op(reef,rf);
+    const tagOp=caut*clamp((draw-.2)/.4);
+    if(tagOp>0){const a=rot*Math.PI/180,px=(984-800)*w[0],py=(350-380)*w[0];
+      at(E['h-tag'],'transform',`translate(${(800+ox-cx*1.5+px*Math.cos(a)-py*Math.sin(a)).toFixed(1)} ${(380+oy-cy*1.5+px*Math.sin(a)+py*Math.cos(a)).toFixed(1)})`)}
+    op(E['h-tag'],tagOp);
     setN('tagDist',String(ahead));setN('pillDist',String(ahead));setN('miniDist',String(ahead));
 
     alertEl.classList.toggle('is-caution',s<3.84);
-    alertEl.style.opacity=(s<3.84?caut*.8:warn*(reduce?.85:.72+.22*Math.sin(now*.0045))).toFixed(3);
+    st(alertEl,'opacity',(s<3.84?caut*.8:warn*(reduce?.85:.72+.22*Math.sin(now*.0045))).toFixed(3));
 
     /* 설명 · 진행 표시 */
     const i=clamp(Math.floor(s+.12),0,N-1);
@@ -190,7 +196,8 @@
   const cv=$('.ds-snow'),ctx=cv.getContext('2d');let W=0,H=0,fx=0,fy=0;
   const flow={cockpit:[0,-.0005],descent:[0,-.0042],explore:[.0002,-.0004],caution:[.0032,-.0003],warning:[0,-.0002],ascent:[0,.0036]};
   const P=Array.from({length:150},()=>({x:Math.random(),y:Math.random(),z:Math.random()}));
-  const size=()=>{const d=Math.min(2,devicePixelRatio||1);W=cv.clientWidth;H=cv.clientHeight;cv.width=W*d;cv.height=H*d;ctx.setTransform(d,0,0,d,0,0)};
+  // 부유물은 흐린 점이라 1배 해상도로 충분(2배면 그릴 픽셀이 4배)
+  const size=()=>{const d=1;W=cv.clientWidth;H=cv.clientHeight;cv.width=W*d;cv.height=H*d;ctx.setTransform(d,0,0,d,0,0)};
   const drawSnow=now=>{
     if(!run||reduce)return;
     const[tx,ty]=flow[stage.dataset.state]||[0,0];fx+=(tx-fx)*.04;fy+=(ty-fy)*.04;
