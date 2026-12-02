@@ -16,7 +16,7 @@
   /* ── 수면 위 장면: 해 질 무렵 하늘, 원근이 있는 물결, 떠 있는 잠수정 ── */
   let W=0,H=0;
   const size=()=>{const d=Math.min(1.5,devicePixelRatio||1);W=cv.clientWidth;H=cv.clientHeight;cv.width=Math.round(W*d);cv.height=Math.round(H*d);ctx.setTransform(d,0,0,d,0,0);
-    if(cvb){cvb.width=Math.round(W*.5);cvb.height=Math.round(H*.5)}snapped=false};   // 어차피 흐리게 보이므로 절반 해상도
+    if(cvb){cvb.width=Math.round(W*.5);cvb.height=Math.round(H*.5)}snapped=false;if(typeof FR!=='undefined')FR.drawn=-1};   // 어차피 흐리게 보이므로 절반 해상도
   const hash=n=>{const x=Math.sin(n*127.1)*43758.5453;return x-Math.floor(x)};
   const drawSky=(s,now)=>{
     if(!W)size();
@@ -73,32 +73,57 @@
     ctx.restore();
   };
 
+  /* ── 수면 부상 영상: 프레임 이미지(assets/surface/f000.webp~)를 스크롤 0~FR_END 구간에 맞춰 넘김 ──
+     <video>를 스크롤로 직접 감으면 탐색(seek)이 느려 버벅이므로 이미지로 쪼개 둠. 프레임이 없으면 예전 캔버스 장면으로 그림 */
+  const FR_END=1.8,FR={n:+sec.dataset.frames||0,img:[],drawn:-1,started:false};
+  const frameSrc=i=>`assets/surface/f${String(i).padStart(3,'0')}.webp`;
+  const loadFrames=()=>{
+    if(FR.started||!FR.n)return;FR.started=true;
+    const order=[],seen=new Set();for(const step of[8,4,2,1])for(let i=0;i<FR.n;i+=step)if(!seen.has(i)){seen.add(i);order.push(i)}   // 성기게 먼저, 촘촘하게 나중
+    let k=0;const next=()=>{if(k>=order.length)return;const i=order[k++],im=new Image();im.decoding='async';
+      im.onload=()=>{FR.img[i]=im;FR.drawn=-1;next()};im.onerror=next;im.src=frameSrc(i)};
+    for(let c=0;c<6;c++)next();
+  };
+  const nearest=i=>{for(let d=0;d<FR.n;d++){if(FR.img[i-d])return i-d;if(FR.img[i+d])return i+d}return -1};
+  const drawFrame=s=>{
+    // 영상 속 물속 구간은 처음 1.2초뿐이라, 스크롤 0~0.9(상승 캡션)에 천천히 펼치고 0.9~1.8에 나머지(수면 위 잠수정)를 씀
+    const u=s<.9?clamp(s/.9)*.12:.12+clamp((s-.9)/(FR_END-.9))*.88;
+    const i=nearest(Math.round(u*(FR.n-1)));if(i<0||i===FR.drawn)return;
+    if(!W)size();const im=FR.img[i],k=Math.max(W/im.naturalWidth,H/im.naturalHeight),w=im.naturalWidth*k,h=im.naturalHeight*k;
+    ctx.drawImage(im,(W-w)/2,(H-h)/2,w,h);FR.drawn=i;
+  };
+
   /* ── 장면 전환 ── */
   const render=(s,now)=>{
-    const narrow=innerWidth<=760;
-    // 0) 물속에서 빛을 향해 상승 → 수면에서 번쩍
-    const rise=clamp(s/.85);
-    const bgOn=1-clamp((s-.86)/.1);
-    st(bg,'opacity',bgOn.toFixed(3));
-    if(bgOn>0){
-      st(bg,'transform',`translate3d(0,${(rise*4).toFixed(2)}%,0) scale(${(1.14-.1*rise).toFixed(4)})`);
-      const d=(1-(.75+.65*rise)/1.4).toFixed(3);if(bg.__dim!==d){bg.__dim=d;bg.style.setProperty('--dim',d)}   // 고정 brightness(1.4) 위에 검은 덮개로 .75~1.4 밝기
+    const narrow=innerWidth<=760,vid=!!FR.img[0];
+    if(vid){st(bg,'opacity','0');st(flash,'opacity','0')}
+    else{
+      // (프레임이 없을 때) 물속에서 빛을 향해 상승 → 수면에서 번쩍
+      const rise=clamp(s/.85);
+      const bgOn=1-clamp((s-.86)/.1);
+      st(bg,'opacity',bgOn.toFixed(3));
+      if(bgOn>0){
+        st(bg,'transform',`translate3d(0,${(rise*4).toFixed(2)}%,0) scale(${(1.14-.1*rise).toFixed(4)})`);
+        const d=(1-(.75+.65*rise)/1.4).toFixed(3);if(bg.__dim!==d){bg.__dim=d;bg.style.setProperty('--dim',d)}   // 고정 brightness(1.4) 위에 검은 덮개로 .75~1.4 밝기
+      }
+      st(flash,'opacity',(Math.max(0,1-Math.abs(s-.88)/.2)*.95).toFixed(3));
     }
-    st(flash,'opacity',(Math.max(0,1-Math.abs(s-.88)/.2)*.95).toFixed(3));
     // 1) 수면 위: 잠수정이 떠 있고, 휴대폰을 볼 때는 배경이 흐려짐(초점이 손으로 옮겨옴)
     //    흐림은 매 프레임 blur 값을 바꾸지 않고, 한 번 찍어 둔 흐린 사본을 opacity로 겹침
-    const above=clamp((s-.84)/.1),dof=ease(clamp((s-1.85)/.55));
+    const above=vid?1:clamp((s-.84)/.1),dof=ease(clamp((s-1.85)/.55));
+    const paint=()=>vid?drawFrame(s):drawSky(s,now);
     st(cv,'opacity',(above*(dof>=1?0:1)).toFixed(3));
-    if(above>0&&dof<1)drawSky(s,now);
+    if(above>0&&dof<1)paint();
     if(cvb){
-      if(dof>0&&!snapped){if(dof>=1)drawSky(s,now);ctxb.drawImage(cv,0,0,cvb.width,cvb.height);snapped=true}
+      if(dof>0&&!snapped){if(dof>=1)paint();ctxb.drawImage(cv,0,0,cvb.width,cvb.height);snapped=true}
       else if(dof<=0)snapped=false;
       st(cvb,'opacity',(above*dof).toFixed(3));
     }
-    // 2) 손에 든 휴대폰이 아래에서 올라옴 → 알림 → 눌러서 앱 열기
+    // 2) 손에 든 휴대폰이 아래에서 올라옴 → 알림이 오며 짧게 진동 → 눌러서 앱 열기
     const up=ease(clamp((s-1.9)/.6)),zoom=ease(clamp((s-2.55)/.45));
     const T=reduce?0:now*.001,shake=up*(1-.6*zoom);
-    const hx=Math.sin(T*1.3)*.5*shake,hyy=Math.sin(T*1.7+1)*.6*shake,hr=Math.sin(T*1.1)*.35*shake;
+    const buzz=reduce?0:Math.sin(Math.PI*clamp((s-2.28)/.16))*Math.sin(T*55)*.9;
+    const hx=Math.sin(T*1.3)*.5*shake,hyy=Math.sin(T*1.7+1)*.6*shake,hr=Math.sin(T*1.1)*.35*shake+buzz;
     phone.style.transform=`translate(-50%,-50%) translate(${hx.toFixed(2)}%,${((1-up)*130+hyy).toFixed(2)}%) rotate(${((1-up)*7+hr).toFixed(2)}deg) scale(${(.92+.08*up+(narrow?.03:.06)*zoom).toFixed(4)})`;
     const nIn=ease(clamp((s-2.28)/.18)),tp=clamp((s-2.7)/.14),open=ease(clamp((s-2.8)/.22));
     notif.style.transform=`translateY(${((1-nIn)*-40).toFixed(1)}%) scale(${(1-.03*Math.sin(Math.PI*tp)).toFixed(4)})`;notif.style.opacity=nIn.toFixed(3);
@@ -131,7 +156,8 @@
     if(e.isIntersecting&&!run){run=true;size();last=performance.now();requestAnimationFrame(tick)}
     else if(!e.isIntersecting&&run){run=false;render(s=target(),performance.now())}
   }).observe(stage);
-  addEventListener('resize',()=>{size();render.drawn=false;if(!run)render(s=target(),0)});
+  new IntersectionObserver(([e])=>{if(e.isIntersecting)loadFrames()},{rootMargin:'200% 0px'}).observe(track);
+  addEventListener('resize',()=>{size();if(!run)render(s=target(),0)});
   sub.addEventListener('load',()=>{if(!run)render(s,0)});
   render(s,0);
 })();

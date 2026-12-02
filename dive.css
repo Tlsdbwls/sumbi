@@ -86,6 +86,9 @@
 /* 12/01 성능: 매 프레임 filter 값을 바꾸면 화면 전체를 다시 그림 → 필터는 고정하고, 덮개 레이어의 opacity만 바꿈(합성만 일어남) */
 .ds-ocean{will-change:transform}
 .ds-ocean video{filter:brightness(1.28)}
+/* 장면별 바다 영상 4개: 보이는 것만 opacity 1, 바뀔 때 0.9초 크로스페이드 */
+.ds-clip{opacity:0;transition:opacity .9s ease;will-change:opacity}
+.ds-clip.is-on{opacity:1}
 .ds-dim,.ds-depthtint{position:absolute;inset:0;background:#010b14;opacity:0;pointer-events:none;will-change:opacity}
 .ds-cockpit-shade{filter:brightness(0);opacity:0;pointer-events:none;will-change:transform,opacity}
 .ds-alert{will-change:opacity}

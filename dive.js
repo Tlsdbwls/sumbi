@@ -158,7 +158,7 @@
     const i=clamp(Math.floor(s+.12),0,N-1);
     const t=s+.12-i,cap=(t<.8||i===N-1)?i:-1;
     if(cap!==render.cap){caps.forEach((c,j)=>c.classList.toggle('is-on',j===cap));render.cap=cap}
-    if(i!==render.i){rail.forEach((r,j)=>{r.classList.toggle('is-on',j===i);r.classList.toggle('is-done',j<i)});stage.dataset.state=states[i];render.i=i}
+    if(i!==render.i){rail.forEach((r,j)=>{r.classList.toggle('is-on',j===i);r.classList.toggle('is-done',j<i)});stage.dataset.state=states[i];render.i=i;render.onState?.(states[i])}
     if(hint)hint.classList.toggle('is-gone',s>.15);
   };
 
@@ -173,23 +173,53 @@
     if(!run)return;
     const dt=Math.min(.05,(now-last)/1000||.016);last=now;
     const g=target();s=reduce||Math.abs(g-s)>1.5?g:s+(g-s)*(1-Math.exp(-dt*9));
-    render(s,now);requestAnimationFrame(tick);
+    render(s,now);render.seam?.();requestAnimationFrame(tick);
   };
   render(s,0);
   addEventListener('resize',()=>{if(!run)render(s=target(),0)});
 
-  /* ── 영상: 가까워지면 통째로 받아 두고(서버가 구간 요청을 지원하지 않아도 매끄럽게 반복) 화면에 있을 때만 재생 ── */
-  let loading=false;
-  const loadVideo=async()=>{
-    if(loading||reduce)return;loading=true;
-    try{const r=await fetch(video.dataset.src);if(!r.ok)throw 0;video.src=URL.createObjectURL(await r.blob())}catch{video.src=video.dataset.src}
-    if(run)video.play().catch(()=>{});
+  /* ── 바다 영상: 장면마다 다른 곳을 지나가는 영상 4개를 크로스페이드 ──
+     시야·주의·경고 = 암초 앞(reef) / 하강 = descent / 탐사 = explore / 상승 = ascent.
+     가까워지면 필요한 순서대로 통째로 받아 두고(구간 요청 미지원 서버에서도 매끄럽게 반복), 보이는 영상만 재생 */
+  // 이동하는 영상을 그냥 loop 하면 끝→처음이 툭 끊기므로, 같은 영상 두 겹(a·b)을 두고 끝나기 1초 전에 다음 바퀴를 겹쳐 띄움
+  const clips={};
+  $$('.ds-clip').forEach(a=>{a.loop=false;const b=a.cloneNode();b.removeAttribute('poster');a.after(b);clips[a.dataset.clip]={a,b,front:a}});
+  const CLIP={cockpit:'reef',descent:'descent',explore:'explore',caution:'reef',warning:'reef',ascent:'ascent'};
+  const SEAM=1.0;
+  let cur=null;
+  const all=()=>Object.values(clips).flatMap(c=>[c.a,c.b]);
+  const playCur=()=>{const c=clips[cur];if(run&&c&&c.front.src)c.front.play().catch(()=>{})};
+  const show=(v,on)=>v.classList.toggle('is-on',on);
+  const setClip=st=>{
+    const name=CLIP[st]||'reef';if(name===cur)return;
+    const prev=clips[cur];cur=name;const c=clips[name];
+    if(c.front.src&&c.front.paused&&name!=='reef')c.front.currentTime=0;   // 이동하는 장면은 처음부터
+    show(c.front,true);playCur();
+    if(prev)[prev.a,prev.b].forEach(v=>{show(v,false);setTimeout(()=>{if(!v.classList.contains('is-on'))v.pause()},1000)});
   };
-  new IntersectionObserver(([e])=>{if(e.isIntersecting)loadVideo()},{rootMargin:'150% 0px'}).observe(track);
+  // 매 프레임: 보이는 영상이 끝에 가까우면 뒤쪽 겹을 처음부터 재생하며 크로스페이드
+  const seam=()=>{
+    const c=clips[cur];if(!c||!run)return;const f=c.front,d=f.duration;
+    if(!d||f.currentTime<d-SEAM)return;
+    const n=f===c.a?c.b:c.a;if(!n.src)n.src=f.src;
+    n.currentTime=0;n.play().catch(()=>{});show(n,true);show(f,false);c.front=n;
+    setTimeout(()=>{if(c.front!==f)f.pause()},(SEAM+.2)*1000);
+  };
+  let loading=false;
+  const loadVideos=async()=>{
+    if(loading||reduce)return;loading=true;
+    for(const name of['reef','descent','explore','ascent']){const c=clips[name];let url;
+      try{const r=await fetch(c.a.dataset.src);if(!r.ok)throw 0;url=URL.createObjectURL(await r.blob())}catch{url=c.a.dataset.src}
+      c.a.src=url;c.b.src=url;
+      if(name===cur)playCur();
+    }
+  };
+  setClip(stage.dataset.state);render.onState=setClip;render.seam=seam;
+  new IntersectionObserver(([e])=>{if(e.isIntersecting)loadVideos()},{rootMargin:'150% 0px'}).observe(track);
   new IntersectionObserver(([e])=>{
     const on=e.isIntersecting;
-    if(on&&!run){run=true;last=performance.now();size();requestAnimationFrame(tick);requestAnimationFrame(drawSnow);if(video.src)video.play().catch(()=>{})}
-    else if(!on&&run){run=false;video.pause();render(s=target(),0)}
+    if(on&&!run){run=true;last=performance.now();size();requestAnimationFrame(tick);requestAnimationFrame(drawSnow);playCur()}
+    else if(!on&&run){run=false;all().forEach(v=>v.pause());render(s=target(),0)}
   }).observe(stage);
 
   /* ── 물속 부유물: 바다 레이어와 같은 방향으로 흐름 ── */
